@@ -8,6 +8,7 @@ fractures it as KiCad stores fills, and saves the board in KiCad's own format. R
 (B) replaces these with KiCad's own fill.
 """
 import json
+import math
 import os
 import sys
 
@@ -84,6 +85,43 @@ for zone in board.Zones():
     zone.SetNeedRefill(False)
     done += 1
     print(f'{key}: {len(outers)} piece(s), {len(holes)} holes')
+
+# Where pcbjs joined a pad with spokes turned 45 deg (it tries them when the straight set is blocked),
+# give the pad that angle too, so a refill in KiCad (B) joins it the same way. Found by probing
+# pcbjs's fill in each pad's thermal gap along both spoke sets.
+GAP = 0.5
+
+
+def spoke_hits(pad, poly, degs):
+    c = pad.GetPosition()
+    w, h = pcbnew.ToMM(pad.GetSize().x) / 2, pcbnew.ToMM(pad.GetSize().y) / 2
+    r = math.radians(-pad.GetOrientation().AsDegrees())
+    n = 0
+    for d in degs:
+        ux, uy = math.cos(math.radians(d)), math.sin(math.radians(d))
+        t = min(w / abs(ux) if abs(ux) > 1e-9 else 1e9, h / abs(uy) if abs(uy) > 1e-9 else 1e9) + GAP / 2
+        px, py = ux * t, uy * t
+        bx, by = px * math.cos(r) - py * math.sin(r), px * math.sin(r) + py * math.cos(r)
+        n += poly.Contains(pcbnew.VECTOR2I(c.x + pcbnew.FromMM(bx), c.y + pcbnew.FromMM(by)))
+    return n
+
+
+pours = {(z.GetNetname(), z.GetLayer()): z for z in board.Zones() if not z.GetIsRuleArea()}
+turned = []
+for fp in board.Footprints():
+    for pad in fp.Pads():
+        if pad.GetLocalZoneConnection() == pcbnew.ZONE_CONNECTION_FULL:
+            continue
+        for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+            z = pours.get((pad.GetNetname(), layer))
+            if not z or not pad.IsOnLayer(layer) or z.GetPadConnection() == pcbnew.ZONE_CONNECTION_FULL:
+                continue
+            poly = z.GetFilledPolysList(layer)
+            if spoke_hits(pad, poly, (45, 135, 225, 315)) > spoke_hits(pad, poly, (0, 90, 180, 270)):
+                pad.SetThermalSpokeAngleDegrees(45)
+                turned.append(f'{fp.GetReference()}/{pad.GetNumber()}')
+                break
+print(f'45 deg spokes, as pcbjs joins them: {", ".join(sorted(set(turned)))}')
 
 board.Save(path)
 print(f'{path}: {done} pours filled as pcbjs fills them')
