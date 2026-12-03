@@ -135,8 +135,8 @@ export default (
     <TP5 at="36.0 8.4" />
     <R7 at="42.0 9.4 90deg" />
     <C8 at="39.0 8.6" />
-    <SW1 at="33.5 3.6" />
-    <SW2 at="80.0 44.0" />
+    <SW1 at="33.5 3.6" ref:at={false} />
+    <SW2 at="80.0 44.0" ref:at={false} />
     <TP6 at="74.2 11.3" />
     <TP7 at="74.2 13.4" />
     <R8 at="52.2 30.0 90deg" />
@@ -319,6 +319,9 @@ export default (
     <text layer={SILK} at="36.0 10.2" size={0.8}>3V3</text>
     <text layer={SILK} at="74.2 9.6" size={0.7}>TX</text>
     <text layer={SILK} at="74.2 15.1" size={0.7}>RX</text>
+    {/* the buttons by their jobs, in place of their refs; RESET sits left of centre, clear of TP5 */}
+    <text layer={SILK} at="32.0 7.235" size={1.1}>RESET</text>
+    <text layer={SILK} at="80.0 40.4" size={1.1}>BOOT</text>
     <text layer={SILK} at="124.5 41.9" size={0.9}>5V IN</text>
     <text layer={SILK} at="113.5 64.0" size={0.9}>vfdclock r0.3</text>
   </PCB>
