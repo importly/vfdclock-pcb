@@ -182,7 +182,7 @@ Owned but not on this board: the THT 10 kΩ and 20 kΩ resistors (the board's re
   - **Sensor boards:** Adafruit's own models (Adafruit_CAD_Parts, MIT), on KiCad header models.
   - **Barrel jack:** KiCad's model of the same jack body.
   - **U6/U7:** LCSC's models.
-  - **The display (`lib/vfdVisual.tsx`):** model-only footprints on the carrier, in its own colours, because the viewer tints a reference board's parts. It is a green board, glass and dot area, plus KiCad models of the parts its rear photo shows. `refs/vfd` still does the checks; its own drawing is hidden.
+  - **The display (`lib/vfdVisual.tsx`):** model-only parts on the carrier (padless, `lib/modelBody.tsx`), in its own colours, because the viewer tints a reference board's parts. It is a green board, glass and dot area, plus KiCad models of the parts its rear photo shows. `refs/vfd` still does the checks; its own drawing is hidden.
 - The module footprint, `lib/esp32s3Wroom1.tsx`, keeps KiCad's pad centres. It has longer pads for hand soldering, and its ground-pad vias are replaced with a 1 mm hole and 0.4 mm vias, because KiCad's 0.2 mm drills are under JLCPCB's limit.
 
 ## Online preview
@@ -200,10 +200,11 @@ Every push to `master` runs `.github/workflows/pages.yml`, which builds the pcbj
 ## Commands
 
 ```sh
-npm install              # then re-apply the local pcbjs fixes:
-git apply --whitespace=nowarn patches/pcbjs-windows-fixes.patch
+npm ci                   # pcbjs 0.1.2, as package-lock.json pins it
+npx pcbjs doctor         # versions agree, KiCad libraries found
 npx pcbjs check          # DRC, ERC, typecheck
 npx pcbjs build -q       # fab set in .pcbjs/fab/vfdclock-carrier/
-npx pcbjs shot           # PNGs in .pcbjs/shots/
-npx pcbjs inspect references
+npx pcbjs shot --view 2d --view 3d --view sch   # PNGs in .pcbjs/shots/
+npx pcbjs inspect --references
+npx pcbjs ide install    # the VS Code extension that matches the installed pcbjs
 ```

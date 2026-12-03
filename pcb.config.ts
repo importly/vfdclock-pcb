@@ -4,5 +4,5 @@ import { defineConfig } from '@pcbjs/core'
 export default defineConfig({
   entries: ['pcb.tsx'], // the boards; every pcbjs command reads them, globs such as 'boards/*.tsx' allowed
   base: '/vfdclock-pcb/',                       // GitHub Pages project site; only `pcbjs build` uses it, `pcbjs dev` stays at "/"
-  repo: 'https://github.com/importly/vfdclock-pcb', // link the built site's items to their source lines
+  repo: { url: 'https://github.com/importly/vfdclock-pcb' }, // link the built site's items to their source lines; ref and dir from git
 })

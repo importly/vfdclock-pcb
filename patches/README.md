@@ -1,5 +1,10 @@
 # pcbjs Windows fixes (local patches for a PR)
 
+**Obsolete since the move to pcbjs 0.1.2.** The patch targets the beta's `@pcbjs/cli` dist files, which
+0.1 no longer has, so `git apply` fails; do not port it. pcbjs's beta-to-0.1 migration notes say the five
+bugs below were resolved. Seen here on 0.1.2: `pcbjs check` reports type errors (bug 5), and the VS Code
+session recompiles on save (bugs 1 and 2). Bugs 3 and 4 have not been rechecked. Kept as the record of what was found.
+
 `pcbjs-windows-fixes.patch` patches `@pcbjs/cli` 0.0.1-beta.1 (`node_modules/@pcbjs/cli/dist`).
 It was found and tested on Windows 11 with Node 22 and VS Code + `pcbjs.vscode-pcbjs` 0.0.1001 (pre-release).
 

@@ -5,7 +5,6 @@
 // from underneath, so their plastic sits under the carrier and the boards lie flush on top.
 // Frame: pin 1 at the origin, pins down +y, as PinHeader.
 import { defineFootprint, type FootprintProps } from '@pcbjs/core'
-import { kicadModel } from '@pcbjs/kicad'
 
 const PITCH = 2.54
 const PAD = 1.7
@@ -20,7 +19,7 @@ function rowFootprint(id: string, value: string, pins: number, z = 0) {
     }
     const len = (pins - 1) * PITCH
     return (
-      <footprint id={id} value={value} bom={false} pos={false} model={{ file: kicadModel(`${'${KICAD10_3DMODEL_DIR}'}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x${String(pins).padStart(2, '0')}_P2.54mm_Vertical.step`), offset: [0, 0, z] }} height={0} {...rest}>
+      <footprint id={id} value={value} bom={false} pos={false} model={{ file: `kicad:Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x${String(pins).padStart(2, '0')}_P2.54mm_Vertical.step`, offset: [0, 0, z] }} height={0} {...rest}>
         {pads}
         <rect layer="F.Fab" x={-1.27} y={-1.27} w={2.54} h={len + 2.54} />
         <rect layer="F.CrtYd" x={-1.3} y={-1.3} w={2.6} h={len + 2.6} />
@@ -31,7 +30,6 @@ function rowFootprint(id: string, value: string, pins: number, z = 0) {
   return defineFootprint(RowFootprint, {
     pins: Array.from({ length: pins }, (_, i) => String(i + 1)),
     prefix: 'J',
-    id,
   })
 }
 

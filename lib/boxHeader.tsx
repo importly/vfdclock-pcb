@@ -6,7 +6,6 @@
 // axis along x, pin 1 at -x, odd pins along +y with the key slot on that side, even pins along -y.
 // Placed at 270deg, it stands like KiCad's IDC-Header_2x08 SMD: pin 1 at the top, odd pins and key at -x.
 import { defineFootprint, type FootprintProps } from '@pcbjs/core'
-import { kicadModel } from '@pcbjs/kicad'
 
 const PITCH = 2.54
 const PAD_W = 1.1
@@ -33,7 +32,7 @@ function BoxHeader2x08Footprint({ children, ...rest }: FootprintProps) {
       // KiCad's SMD IDC header model stands along y with its key gap in the -x wall (x -4.5 to -3.2,
       // y +-2.2 in its STEP), turned counter-clockwise into this frame. A model's rotate runs clockwise
       // as in KiCad, so -90.
-      model={{ file: kicadModel('${KICAD10_3DMODEL_DIR}/Connector_IDC.3dshapes/IDC-Header_2x08_P2.54mm_Vertical_SMD.step'), rotate: [0, 0, -90] }} {...rest}>
+      model={{ file: 'kicad:Connector_IDC.3dshapes/IDC-Header_2x08_P2.54mm_Vertical_SMD.step', rotate: [0, 0, -90] }} {...rest}>
       {pads}
       <path layer="F.Fab" d={`M ${-hl} ${-hw} H ${hl} V ${hw} H ${KEY_W / 2} V ${hw - 1} H ${-KEY_W / 2} V ${hw} H ${-hl} Z`} width={0.1} />
       <rect layer="F.CrtYd" x={-cx} y={-cy} w={2 * cx} h={2 * cy} />
@@ -45,5 +44,4 @@ function BoxHeader2x08Footprint({ children, ...rest }: FootprintProps) {
 export const BoxHeader2x08 = defineFootprint(BoxHeader2x08Footprint, {
   pins: Array.from({ length: 16 }, (_, i) => String(i + 1)),
   prefix: 'J',
-  id: 'vfdclock:BoxHeader_XFCN_BH254VS-16P',
 })
