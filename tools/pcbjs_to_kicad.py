@@ -18,6 +18,7 @@ import json
 import math
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import uuid
@@ -26,8 +27,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ROOT, 'kicad')
 
 # ---------------------------------------------------------------- board settings pcbjs keeps in source, not in its records
-# pcb.tsx: J2 and J1 thermal maps, lib/esp32s3Wroom1.tsx: the ground pad; pour(V5, ..., { connect: 'solid' })
-SOLID_PADS = {('J2', '9'), ('J2', '11'), ('J2', '13'), ('J2', '14'), ('J1', '2'), ('J1', '3'), ('U5', '41')}
+# pcb.tsx: J2 and J1 thermal maps; lib/esp32s3Wroom1.tsx and lib/jlcParts.tsx (MAX98357A): the ground pads; pour(V5, ..., { connect: 'solid' })
+SOLID_PADS = {('J2', '9'), ('J2', '11'), ('J2', '13'), ('J2', '14'), ('J1', '2'), ('J1', '3'), ('U5', '41'), ('U9', '17')}
 SOLID_POURS = {'V5'}
 # pcb.tsx classes; clearance is the board's 0.127 (pcbjs classes set none)
 CLASSES = {'sig': 0.25, 'v33': 0.5, 'power': 0.8, 'gnd': 0.6}
@@ -151,8 +152,64 @@ def shapes(item, tf, prefix, layer, key):
     return out
 
 
+def ttf_info(path):
+    """family, style, unitsPerEm and cap height of a TrueType font, from its name, head and OS/2 tables."""
+    d = open(path, 'rb').read()
+    tables = {}
+    for i in range(struct.unpack('>H', d[4:6])[0]):
+        tag, _, off, ln = struct.unpack('>4sIII', d[12 + 16 * i:28 + 16 * i])
+        tables[tag.decode('latin-1')] = off
+    def name(nid):
+        off = tables['name']
+        count, strings = struct.unpack('>HH', d[off + 2:off + 6])
+        for i in range(count):
+            pid, _, _, n, ln, o = struct.unpack('>6H', d[off + 6 + 12 * i:off + 18 + 12 * i])
+            if n == nid and pid == 3:
+                return d[off + strings + o:off + strings + o + ln].decode('utf-16-be')
+        return ''
+    upm = struct.unpack('>H', d[tables['head'] + 18:tables['head'] + 20])[0]
+    cap = struct.unpack('>h', d[tables['OS/2'] + 88:tables['OS/2'] + 90])[0]
+    return name(16) or name(1), name(17) or name(2), upm, cap
+
+
+# outline fonts of the project, keyed as pcbjs names them in a text item: "<family> <style>"
+FONTS = {}
+for fn in sorted(os.listdir(os.path.join(ROOT, 'fonts'))) if os.path.isdir(os.path.join(ROOT, 'fonts')) else []:
+    if fn.lower().endswith(('.ttf', '.otf')):
+        fam, style, upm, cap = ttf_info(os.path.join(ROOT, 'fonts', fn))
+        FONTS[f'{fam} {style}'] = {'family': fam, 'bold': 'bold' in style.lower(), 'italic': 'italic' in style.lower(),
+                                   'em': upm / cap}
+
+
+def text_place(t):
+    """KiCad's (at x y rot), font and justify for a pcbjs text item, centred on its ink along the line.
+    pcbjs's at is the cap block's centre; KiCad's centred TrueType text has its baseline 0.415 x height
+    below at, and draws an em of 1.4 x height (fonts.md, KiCad's text sizes)."""
+    rot = t.get('rot', 0) or 0
+    a = math.radians(rot)
+    u = (math.cos(a), -math.sin(a))          # along the line, screen y down, turning counter-clockwise
+    v = (math.sin(a), math.cos(a))           # down the line
+    b = t['bbox']
+    cx, cy = b['x'] + b['w'] / 2, b['y'] + b['h'] / 2
+    ax, ay = t['at']
+    along = (cx - ax) * u[0] + (cy - ay) * u[1]
+    size = t['size']
+    ff = FONTS.get(t.get('font') or '')
+    if ff:
+        h = size * ff['em'] / 1.4
+        down = size / 2 - 0.415 * h          # pcbjs baseline is size/2 below its at
+        style = f'(face {q(ff["family"])}) (size {f(h)} {f(h)}) (thickness 0.15)' + (' (bold yes)' if ff['bold'] else '') + (' (italic yes)' if ff['italic'] else '')
+    else:
+        down = 0.0
+        style = f'(size {f(size)} {f(size)}) (thickness {f(t.get("thickness") or 0.15)})'
+    x = ax + u[0] * along + v[0] * down
+    y = ay + u[1] * along + v[1] * down
+    eff = f'(effects (font {style}){" (justify mirror)" if t.get("mirrored") else ""})'
+    return (x, y), rot, eff
+
+
 def font(t):
-    return f'(effects (font (size {f(t["size"])} {f(t["size"])}) (thickness {f(t["thickness"])})){" (justify mirror)" if t.get("mirrored") else ""})'
+    return text_place(t)[2]
 
 
 # ---------------------------------------------------------------- 3D models
@@ -193,9 +250,13 @@ def main():
     netref = lambda n: f'(net {net_no[n]} {q(n)})' if n else ''
     site_fp = {fp['ref']: fp for fp in site['footprints']}
     by_part = {}
+    refs = {p['ref'] for p in board['parts']}
+    ref_texts = {}
     for it in board['items']:
         if it.get('part') and it['type'] in ('graphic', 'text'):
             by_part.setdefault(it['part'], []).append(it)
+        elif it['type'] == 'text' and it['text'] in refs and it['text'] not in ref_texts:
+            ref_texts[it['text']] = it   # a ref label drawn as board text: it moves with its footprint in KiCad
 
     out = ['(kicad_pcb (version 20240108) (generator "pcbjs_to_kicad") (generator_version "8.0")',
            f'(general (thickness {f(site["stackup"]["thickness"])}) (legacy_teardrops no))',
@@ -226,12 +287,13 @@ def main():
         tf = lambda p, at=at, rot=rot: local(p, at, rot)
         lines = [f'(footprint {q(part["footprint"])} (layer {q(cu)}) (uuid {q(uid("fp", ref))}) (at {xy(at)}{" " + f(rot) if rot else ""})']
         texts = [t for t in by_part.get(ref, []) if t['type'] == 'text']
-        reft = next((t for t in texts if t['text'] == ref), None)
+        reft = next((t for t in texts if t['text'] == ref), None) or ref_texts.get(ref)
         silk = 'B.SilkS' if back else 'F.SilkS'
         fab = 'B.Fab' if back else 'F.Fab'
         if reft:
-            lines.append(f'(property "Reference" {q(ref)} (at {xy(tf(reft["at"]))} {f(reft["rot"])}) (layer {q(reft["layer"])}) '
-                         f'(uuid {q(uid("ref", ref))}) {font(reft)})')
+            pos, trot, eff = text_place(reft)
+            lines.append(f'(property "Reference" {q(ref)} (at {xy(tf(pos))} {f(trot)}) (layer {q(reft["layer"])}) '
+                         f'(uuid {q(uid("ref", ref))}) {eff})')
         else:
             lines.append(f'(property "Reference" {q(ref)} (at 0 0 {f(rot)}) (layer {q(fab)}) (hide yes) (uuid {q(uid("ref", ref))}) '
                          '(effects (font (size 1 1) (thickness 0.15))))')
@@ -253,8 +315,9 @@ def main():
             lines.append(f'(attr {" ".join(attr)})')
         for t in texts:
             if t is not reft:
-                lines.append(f'(fp_text user {q(t["text"])} (at {xy(tf(t["at"]))} {f(t["rot"])}) (layer {q(t["layer"])}) '
-                             f'(uuid {q(uid("fptext", t["ref"]))}) {font(t)})')
+                pos, trot, eff = text_place(t)
+                lines.append(f'(fp_text user {q(t["text"])} (at {xy(tf(pos))} {f(trot)}) (layer {q(t["layer"])}) '
+                             f'(uuid {q(uid("fptext", t["ref"]))}) {eff})')
         for g in by_part.get(ref, []):
             if g['type'] == 'graphic':
                 lines += shapes(g, tf, 'fp', g['layer'], g['ref'])
@@ -303,9 +366,10 @@ def main():
             continue
         if it['type'] == 'graphic':
             out += shapes(it, ident, 'gr', it['layer'], it['ref'])
-        elif it['type'] == 'text':
-            out.append(f'(gr_text {q(it["text"])} (at {xy(it["at"])} {f(it["rot"])}) (layer {q(it["layer"])}) '
-                       f'(uuid {q(uid("text", it["ref"]))}) {font(it)})')
+        elif it['type'] == 'text' and ref_texts.get(it['text']) is not it:
+            pos, trot, eff = text_place(it)
+            out.append(f'(gr_text {q(it["text"])} (at {xy(pos)} {f(trot)}) (layer {q(it["layer"])}) '
+                       f'(uuid {q(uid("text", it["ref"]))}) {eff})')
 
     # ---- copper
     for it in board['items']:

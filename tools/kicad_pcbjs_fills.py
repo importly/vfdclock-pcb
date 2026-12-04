@@ -123,5 +123,12 @@ for fp in board.Footprints():
                 break
 print(f'45 deg spokes, as pcbjs joins them: {", ".join(sorted(set(turned)))}')
 
+# carry the silk's outline font (fonts/) in the board file, so it shows on any machine
+try:
+    board.EmbedFonts()
+    print('fonts embedded')
+except Exception as e:
+    print(f'fonts not embedded ({e}); install them to see the silk text in its face')
+
 board.Save(path)
 print(f'{path}: {done} pours filled as pcbjs fills them')
