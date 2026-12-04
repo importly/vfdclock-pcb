@@ -13,6 +13,7 @@ import * as sch from './pcb.sch'
 import {
   C1, C2, C3, C4, C5, C6, C7, C8, C9, D1, D2, D3, GND, J1, J2, J5, J8, R1, R5, R6, R7, R8, R_RDY1, R_RDY2,
   RDY, SW1, SW2, TP1, TP2, TP3, TP4, TP5, TP6, TP7, U1, U2, U3, U4, U5, U6, U7, V5, VFD_WR,
+  C10, C11, C12, J9, LS1, R9, U8, U9,
 } from './pcb.sch'
 import {
   ANT_NOTCH, BOARD_H, BOARD_W, BREAKOUT_GAP, BREAKOUT_TAIL, C1_HEIGHT, CARRIER_HOLE_D, HOLES, IDC_PITCH, J2_AT,
@@ -52,6 +53,8 @@ const J2_PIN1_Y = J2_AT[1] - 3.5 * IDC_PITCH
 const j2y = (pin: number) => J2_PIN1_Y + Math.floor((pin - 1) / 2) * IDC_PITCH
 const C1_C: [number, number] = [110.5, 43.5]
 const SILK = 'F.SilkS'
+/** Every silk text is Fira Code Bold (fonts/, OFL), thickened where a stroke would print under 0.15 mm. */
+const FONT = 'fira'
 const TOP = ['F.Cu'] as const
 const BOTH = ['B.Cu', 'F.Cu'] as const
 
@@ -83,6 +86,7 @@ const USB_X = 41.0
 // [x, y, w, h, height]: header pins and leads below the carrier, checked against the VFD's rear parts.
 const TAILS: [number, number, number, number, number][] = [
   [C1_C[0], C1_C[1], 7, 2, THT_TAIL],
+  [85.08, 61.5, 12.7, 2, THT_TAIL], // J9's pins
   [U3_P1[0] + 5.08, U3_P1[1], 12.7, 2, BREAKOUT_TAIL],
   [U4_P1[0] + 5.08, U4_P1[1], 12.7, 2, BREAKOUT_TAIL],
 ]
@@ -106,12 +110,28 @@ const CORNER_R = 1.5
 // J8 labels, top to bottom (pad 8 at the top).
 const J8_LABELS = ['3V3', 'G', '4', '5', '6', '7', '15', '16']
 
+// Part refs as Fira Code text. pcbjs draws its own refs only in its stroke font, so silkRefs is off and
+// these sit where pcbjs had placed them: [ref, x, y, rotation, size]. A label does not follow its part.
+const REF_LABELS: [string, number, number, number, number][] = [
+  ['C9', 45.624, 5.525, 0, 1], ['C7', 49.3, 5.525, 0, 1], ['D3', 19.976, 61.375, 0, 1], ['D2', 25.976, 61.375, 0, 1],
+  ['C6', 28.5, 8.858, 90, 1], ['J1', 124.25, 53.69, 0, 1.2], ['U5', 61.971, 28.14, 0, 1.2], ['J2', 105.51, 23.161, 90, 1.2],
+  ['J8', 6.094, 30.44, 0, 1.2], ['C1', 110.671, 49.64, 0, 1.2], ['C2', 104.3, 36.825, 0, 1], ['J5', 9.16, 50.971, 90, 1.2],
+  ['C4', 101.775, 35.524, 90, 1], ['C5', 13.825, 6, 90, 1], ['C8', 39, 6.925, 0, 1], ['R_RDY2', 82.73, 33.524, 90, 1],
+  ['R_RDY1', 84.452, 25.38, 90, 1], ['R5', 9.476, 60.825, 0, 1], ['R7', 43.675, 9.424, 90, 1], ['U6', 15.825, 59.524, 90, 1],
+  ['R1', 104.825, 53.381, 90, 1], ['U1', 92.948, 2.09, 0, 1.2], ['U2', 92.776, 30.59, 0, 1.2], ['U7', 21.971, 1.61, 0, 1.2],
+  ['C3', 102, 2.225, 0, 1], ['D1', 110.619, 52.825, 0, 1], ['R8', 50.525, 30.024, 90, 1], ['R6', 11.476, 41.525, 0, 1],
+  // speaker, amp, light sensor and radar header, where pcbjs's placer put them
+  ['C11', 73.5, 51.166, 90, 1], ['C12', 75.5, 51.166, 90, 1], ['U9', 70, 52.125, 0, 1], ['C10', 58.666, 41.2, 0, 1],
+  ['U8', 61.976, 35.525, 0, 1], ['R9', 72.5, 60.175, 0, 1], ['LS1', 60.143, 57.84, 0, 1.2], ['J9', 77.455, 61.452, 90, 1],
+]
+
 export default (
   <PCB
-    
     name="vfdclock-carrier"
     rev="0.3"
     schematic={sch}
+    fonts={{ [FONT]: { file: './fonts/FiraCodeNerdFont-Bold.ttf' } }}
+    silkRefs={false}
     // cpl.csv gives each part's own origin: the JLCPCB-placed parts are drawn in JLCPCB's frames
     cpl={{ origin: 'footprint' }}
     // every hand-drawn corner rounded, CORNER_R on the centre line
@@ -163,6 +183,17 @@ export default (
     <C4 at={`${U2_P1[0] + 10.5} ${U2_P1[1]} 270deg`} />
     <R_RDY1 at="84.5 30.0 90deg" />
     <R_RDY2 at="84.5 33.5 270deg" />
+
+    {/* ---------------------------------------------------------------- below the bus: alarm speaker, light sensor, radar header */}
+    <LS1 at="60 50" />
+    <U9 at="70 55" />
+    <C11 at="73.5 54.5 90deg" />
+    <C12 at="75.5 54.5 90deg" />
+    <R9 at="72.5 58.5" />
+    <U8 at="62 38" />
+    <C10 at="62 41.2" />
+    <J9 at="80 61.5 90deg" />
+    {['5V', 'G', 'TX', 'RX', 'OUT'].map((l, i) => <text layer={SILK} font={FONT} thicken at={`${80 + i * 2.54} 59.5`} size={0.8}>{l}</text>)}
     <TP3 at="86.6 31.8" />
     <TP4 at="99.6 40.6" />
 
@@ -274,6 +305,23 @@ export default (
     {GPIO.EXP.map((io, k) => route(pin(io), J8[6 - k]).H(EXP_X(k)).V(J8_P1[1] - (5 - k) * IDC_PITCH).Z())}
     {route(R1[2], D1.A).layers([...TOP])}
 
+    {/* ---------------------------------------------------------------- the speaker amp, light sensor and radar header: routed by the router */}
+    {[
+      route(pin(GPIO.I2S_BCLK), U9.BCLK), route(pin(GPIO.I2S_LRCLK), U9.LRCLK), route(pin(GPIO.I2S_DIN), U9.DIN),
+      route(pin(GPIO.AMP_SD), R9[1]), route(R9[2], U9.SD_MODE),
+      route(U9.OUTP, LS1.P), route(U9.OUTN, LS1.N),
+      route(pin(GPIO.RADAR_TX), J9[3]), route(pin(GPIO.RADAR_RX), J9[4]), route(pin(GPIO.RADAR_OUT), J9[5]),
+      route(U8.SCL, pin(GPIO.SCL)), route(U8.SDA, pin(GPIO.SDA)), route(U8.VDD, C10[1]), route(C10[1], R8[2]),
+    ].map(r => r.layers([...BOTH]))}
+    {route(U9.VDD, C11[1]).layers([...TOP])}
+    {/* the amp's own pins: VDD 7 and 8 together, the GND pins into the exposed pad */}
+    {route(U9[7], U9[8]).layers([...TOP])}
+    {(['3', '11', '15'] as const).map(p => route(U9[p], U9[17]).width(0.25).Z())}
+    {route(C11[1], C12[1]).layers([...TOP])}
+    {/* V5 for the amp and the radar, down from the bottom-edge V5 run */}
+    {route(C12[1], '75.5 65').width(0.8).Z()}
+    {route(J9[1], '80 65').width(0.8).Z()}
+
     {/* J2's GND return: each odd GND pad gets a 0.8 mm stub to two vias, 13 and 14 are bridged */}
     {[9, 11, 13].map(p => [
       route(J2[p], `103.2 ${j2y(p)}`).width(0.8).Z(),
@@ -301,28 +349,29 @@ export default (
     {/* ---------------------------------------------------------------- silk: polarity, pin 1 and pin names only */}
     <circle layer={SILK} cx={C1_C[0]} cy={C1_C[1]} r={5.15} />
     <path layer={SILK} d={`M ${C1_C[0] + 2.3} ${C1_C[1] - 3.98} A 4.6 4.6 0 0 1 ${C1_C[0] + 2.3} ${C1_C[1] + 3.98}`} width={0.6} />
-    <text layer={SILK} at={`${C1_C[0] - 3.4} ${C1_C[1] - 2.6}`} size={1.4}>+</text>
+    <text layer={SILK} font={FONT} thicken at={`${C1_C[0] - 3.4} ${C1_C[1] - 2.6}`} size={1.4}>+</text>
     <path layer={SILK} d={`M ${J2_AT[0] - 4.585} ${J2_AT[1] - 9.9} V ${J2_AT[1] - 14.08} H ${J2_AT[0] + 4.585} V ${J2_AT[1] - 9.9}`} />
     <path layer={SILK} d={`M ${J2_AT[0] - 4.585} ${J2_AT[1] + 9.9} V ${J2_AT[1] + 14.08} H ${J2_AT[0] + 4.585} V ${J2_AT[1] + 9.9}`} />
     <path layer={SILK} d={`M 103.0 ${J2_PIN1_Y - 0.8} L 104.5 ${J2_PIN1_Y} L 103.0 ${J2_PIN1_Y + 0.8} Z`} fill />
     {/* J2's pin numbers as the display prints them at CN4: 1 2 over the I/O-edge end, 15 16 under the other,
         each over its column (odd pins on the left), so the ribbon can be checked end to end */}
-    <text layer={SILK} at={`${J2_AT[0] - BOX_ROW} ${J2_AT[1] - 15.2}`} size={0.9}>1</text>
-    <text layer={SILK} at={`${J2_AT[0] + BOX_ROW} ${J2_AT[1] - 15.2}`} size={0.9}>2</text>
-    <text layer={SILK} at={`${J2_AT[0] - BOX_ROW} ${J2_AT[1] + 15.05}`} size={0.9}>15</text>
-    <text layer={SILK} at={`${J2_AT[0] + BOX_ROW} ${J2_AT[1] + 15.05}`} size={0.9}>16</text>
-    {J8_LABELS.map((l, i) => <text layer={SILK} at={`${J8_P1[0] + 1.45} ${J8_P1[1] - (7 - i) * 2.54}`} size={0.7} anchor="start">{l}</text>)}
-    <text layer={SILK} at="106.5 60.0" size={0.8}>5V</text>
-    <text layer={SILK} at="110.5 60.0" size={0.8}>GND</text>
-    <text layer={SILK} at="86.6 30.1" size={0.8}>RDY</text>
-    <text layer={SILK} at="99.6 42.4" size={0.8}>/WR</text>
-    <text layer={SILK} at="36.0 10.2" size={0.8}>3V3</text>
-    <text layer={SILK} at="74.2 9.6" size={0.7}>TX</text>
-    <text layer={SILK} at="74.2 15.1" size={0.7}>RX</text>
+    <text layer={SILK} font={FONT} thicken at={`${J2_AT[0] - BOX_ROW} ${J2_AT[1] - 15.2}`} size={0.9}>1</text>
+    <text layer={SILK} font={FONT} thicken at={`${J2_AT[0] + BOX_ROW} ${J2_AT[1] - 15.2}`} size={0.9}>2</text>
+    <text layer={SILK} font={FONT} thicken at={`${J2_AT[0] - BOX_ROW} ${J2_AT[1] + 15.05}`} size={0.9}>15</text>
+    <text layer={SILK} font={FONT} thicken at={`${J2_AT[0] + BOX_ROW} ${J2_AT[1] + 15.05}`} size={0.9}>16</text>
+    {J8_LABELS.map((l, i) => <text layer={SILK} font={FONT} thicken at={`${J8_P1[0] + 1.45} ${J8_P1[1] - (7 - i) * 2.54}`} size={0.7} anchor="start">{l}</text>)}
+    <text layer={SILK} font={FONT} thicken at="106.5 60.0" size={0.8}>5V</text>
+    <text layer={SILK} font={FONT} thicken at="110.5 60.0" size={0.8}>GND</text>
+    <text layer={SILK} font={FONT} thicken at="86.6 30.1" size={0.8}>RDY</text>
+    <text layer={SILK} font={FONT} thicken at="99.6 42.4" size={0.8}>/WR</text>
+    <text layer={SILK} font={FONT} thicken at="36.0 10.2" size={0.8}>3V3</text>
+    <text layer={SILK} font={FONT} thicken at="74.2 9.6" size={0.7}>TX</text>
+    <text layer={SILK} font={FONT} thicken at="74.2 15.1" size={0.7}>RX</text>
     {/* the buttons by their jobs, in place of their refs; RESET sits left of centre, clear of TP5 */}
-    <text layer={SILK} at="32.0 7.235" size={1.1}>RESET</text>
-    <text layer={SILK} at="80.0 40.4" size={1.1}>BOOT</text>
-    <text layer={SILK} at="124.5 41.9" size={0.9}>5V IN</text>
-    <text layer={SILK} at="113.5 64.0" size={0.9}>vfdclock r0.3</text>
+    <text layer={SILK} font={FONT} thicken at="32.0 7.235" size={1.1}>RESET</text>
+    <text layer={SILK} font={FONT} thicken at="80.0 40.4" size={1.1}>BOOT</text>
+    <text layer={SILK} font={FONT} thicken at="124.5 41.9" size={0.9}>5V IN</text>
+    <text layer={SILK} font={FONT} thicken at="113.5 64.0" size={0.9}>vfdclock r0.3</text>
+    {REF_LABELS.map(([ref, x, y, rot, size]) => <text layer={SILK} font={FONT} thicken at={`${x} ${y}${rot ? ` ${rot}deg` : ''}`} size={size}>{ref}</text>)}
   </PCB>
 )

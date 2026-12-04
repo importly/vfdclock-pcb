@@ -1,13 +1,13 @@
 # vfdclock ESP32-S3 VFD carrier, rev 0.3 (WROOM)
 
-A 131 × 66 mm backpack for the Noritake GU256X128C-3900, on the display's own four M3 holes and 15 mm standoffs. A bare ESP32-S3-WROOM-1 module drives the display's parallel port (graphic DMA mode) through two SN74AHCT245N level shifters, with an SGP40 and an SCD-41 air sensor on board.
+A 131 × 66 mm backpack for the Noritake GU256X128C-3900, on the display's own four M3 holes and 15 mm standoffs. A bare ESP32-S3-WROOM-1 module drives the display's parallel port (graphic DMA mode) through two SN74AHCT245N level shifters, with an SGP40 and an SCD-41 air sensor, an ambient light sensor for dimming, a speaker for the alarm and a header for a presence radar on board. All silkscreen text is Fira Code Bold (`fonts/`, OFL).
 
 This branch (`wroom`) replaces rev 0.2's ESP32-S3-DevKitC-1 (on `master`) with the module itself. The module's antenna sits at the board edge, USB-C stays on the left side, and the board drops the devkit's 63 × 25 mm footprint and 9 mm height. Everything else carries over: the owned parts, the display connector, the power corner and the sensors.
 
 **Every part sits on the top face**, the outside of the stack, so a clear back panel shows all of them. The underside carries only solder tails.
 
 - Board: JLCPCB 2-layer, 1.6 mm, GND poured on both layers and stitched at 6 mm.
-- `npx pcbjs check`: DRC 0, ERC 0, all 75 automatic routes placed from a cold cache. `npx pcbjs build -q`: ORDERABLE.
+- `npx pcbjs check`: DRC 0, ERC 0, every automatic route placed. `npx pcbjs build -q`: ORDERABLE.
 - Fab set: `.pcbjs/fab/vfdclock-carrier/` (zip, Gerbers, drills, `bom.csv`, `cpl.csv`). Shots: `.pcbjs/shots/`.
 - Online preview of `master`: https://aryanthakur.com/vfdclock-pcb/ (importly.github.io/vfdclock-pcb redirects there).
 
@@ -20,6 +20,7 @@ This branch (`wroom`) replaces rev 0.2's ESP32-S3-DevKitC-1 (on `master`) with t
 | Left edge | J8, the right-angle expansion header, its pins pointing at the left edge and ending 0.4 mm inside it, then USB-C J5 low on the edge with its clamp U6, CC resistors R5/R6 and the 5 V diodes D2/D3. |
 | Left, inboard | The SGP40 breakout above the SCD-41 breakout. |
 | Below the module | R8 (/WR pull-up), the BOOT button SW2, and TX/RX test pads beside the module's right side. |
+| Below the bus, middle | The alarm speaker LS1 (13 × 13 mm), its I2S amp U9 with C11/C12 and R9, the light sensor U8 with C10 above it, and the radar header J9 at the bottom edge. |
 | Right of the module | U1 (D0–D7) and U2 (/WR) standing beside J2, with C3/C4, the RDY divider and TP3/TP4. |
 | Power corner | J2 to the display beside the CN4 notch, C1, C2, the barrel jack (opening on the right edge), the power LED, TP1 and TP2. |
 
@@ -38,12 +39,20 @@ The pins follow the module's pad order, so each group leaves the module on its o
 | USB D−, D+ | IO19, IO20 | 13, 14 | U6 → J5 |
 | BOOT | IO0 | 27 | SW2 to GND |
 | TX, RX | TXD0, RXD0 | 37, 36 | TP6, TP7 |
+| I2S BCLK, LRCLK, DIN | IO38, IO39, IO40 | 31–33 | U9 (MAX98357A) |
+| amp enable | IO41 | 34 | R9 (1 MΩ) → U9 SD_MODE |
+| radar RX, TX, OUT | IO42 (UART TX), IO2 (UART RX), IO1 | 35, 38, 39 | J9 pins RX, TX, OUT |
+| light sensor | I2C, 0x29 | | U8 (LTR-303ALS-01) on SCL/SDA, INT open |
+| spare | IO8 | 12 | not connected |
 
 **Firmware notes**
 - The bus is not one run of GPIO numbers. Write it with a dedicated-GPIO bundle (`dedic_gpio`), one CPU instruction for all eight bits, or with the LCD_CAM i80 peripheral.
 - IO47/IO48 are 3.3 V on the N16R8. Never fit an "R16V" module: its IO47/IO48 run at 1.8 V.
 - IO35–IO37 belong to the octal PSRAM, and IO45/IO46 are strapping pins; all are left open.
 - IO3 is a strapping pin only when an eFuse asks for it, which it does not by default.
+- Speaker: I2S mono into the MAX98357A, gain 9 dB (GAIN_SLOT open). IO41 low shuts the amp down; high plays (L+R)/2. Into the 8 Ω, 1 W speaker it can give about 1.4 W at 5 V, so keep the digital volume at or below about 70 %. The amp runs from V5, so it plays only with the barrel jack in.
+- Light: LTR-303ALS-01 at I2C 0x29 (the SGP40 is 0x59, the SCD-41 0x62); poll it, its INT is not wired.
+- Presence: HLK-LD2410C on J9, UART 256000 baud 8N1 by default, OUT high while someone is there. J9 gives it 5 V.
 - Programming:
   - **USB-C:** normal flashing goes through USB-C, using the chip's own USB-Serial-JTAG; esptool resets it into the bootloader by itself.
   - **Fallback:** a 3.3 V USB-serial adapter on TP6/TP7/GND. Hold BOOT, tap RESET, and flash.
@@ -126,31 +135,38 @@ The rule: parts already owned stay through-hole, and everything bought new is SM
 | R5, R6 | 5.1 kΩ 0805 | C27834 | basic |
 | R1 | 1 kΩ 0805 | C17513 | basic |
 | C6 | 22 µF 0805 | C45783 | basic |
-| C2, C5, C9 | 10 µF 0805 | C15850 | basic |
-| C8 | 1 µF 0805 | C28323 | basic |
-| C7 | 100 nF 0805 | C49678 | basic |
+| C2, C5, C9, C11 | 10 µF 0805 | C15850 | basic |
+| C8, C10 | 1 µF 0805 | C28323 | basic |
+| C7, C12 | 100 nF 0805 | C49678 | basic |
 | D1 | green LED 0805 | C2297 | basic |
+| U9 | MAX98357AETE+T, I2S class-D amp, TQFN-16 | C910544 | extended |
+| LS1 | FS-1340 speaker, 13 × 13 × 4 mm SMD, 8 Ω 1 W | C482342 | extended |
+| U8 | LTR-303ALS-01 ambient light sensor, DFN-6 2 × 2 | C364577 | extended |
+| R9 | 1 MΩ 0805 | C17514 | basic |
 
 JLCPCB charges a one-off fee for each extended part (about $3 each).
 
-**Hand-soldered, to buy:** J8 (1 × 8 2.54 mm right-angle male header), 4 × M3 15 mm standoffs with screws.
+**Hand-soldered, to buy:** J8 (1 × 8 2.54 mm right-angle male header), J9 (1 × 5 2.54 mm vertical male header), 4 × M3 15 mm standoffs with screws.
+
+**Off the board, to buy:** an HLK-LD2410C presence radar (Amazon or AliExpress; LCSC has none) and 5 female-female jumper wires. Mount it in the case facing the room: behind the display it would see nothing. Wire J9 like to like (5V, G, TX, RX, OUT are the radar's own pin names).
 
 Owned but not on this board: the THT 10 kΩ and 20 kΩ resistors (the board's resistors are SMD, by choice), two spare 245s, the second 1000 µF can, ten spare 100 nF caps, the breadboard parts from the earlier rig, and the ESP32-S3-DevKitC-1 (the `master` board's).
 
 ## Ordering from JLCPCB
 
-- **Files:** `.pcbjs/fab/vfdclock-carrier/` after `npx pcbjs build -q` on this branch. Upload the Gerber zip, then `bom.csv` and `cpl.csv` for assembly.
+- **Files:** `.pcbjs/fab/vfdclock-carrier/` after `npx pcbjs build -q` on this branch. Run `python tools/jlc_bom.py` after every build (the build deletes its output), then upload the Gerber zip, `bom-jlcpcb.csv` (not `bom.csv`) and `cpl.csv`.
 - **PCB:** 2 layers, 1.6 mm, quantity 5 (JLCPCB's minimum).
 - **Assembly:** Economic, top side only, quantity 2 (JLCPCB's minimum). JLCPCB places every SMD part with an LCSC number, U5 included, so two modules are bought: one board to build, one spare.
 - **Check JLCPCB's placement preview before paying.** Rotations can differ between tools, so check:
   - **U5:** the antenna end at the notch in the top edge.
   - **J2:** the key slot on the left, towards the module, and pin 1 at the top by the printed 1. Turned round, the cable would plug in reversed and put 5 V on the data lines. J2's footprint is drawn in JLCPCB's own orientation for C19190396, so `cpl.csv`'s 270° should need no correction.
   - **J5:** the mouth at the left edge.
-  - **Pin 1 marks:** U6 and U7.
+  - **Pin 1 marks:** U6, U7, U8 and U9.
+  - **Speaker LS1:** its + on the pad by the printed +.
   - **Polarity:** D1, D2 and D3.
   - **Buttons:** SW1 and SW2 sit square on their pads.
 - **Not placed by JLCPCB:**
-  - **To buy:** J8 and the 4 standoffs.
+  - **To buy:** J8, J9 and the 4 standoffs; the LD2410C radar goes in the case.
   - **Owned:** U1, U2, C1, C3, C4, J1 and the sensors.
 
 ## Assembly

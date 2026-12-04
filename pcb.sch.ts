@@ -8,7 +8,7 @@ import { kicadFootprint } from '@pcbjs/kicad'
 import { C0805, LED0805, R0805, TactSwitch, TestPad, withPins } from '@pcbjs/lib'
 import { BarrelJack10811 } from './lib/barrelJack'
 import { BoxHeader2x08 } from './lib/boxHeader'
-import { Ams1117, UsbC16, Usblc6 } from './lib/jlcParts'
+import { Ams1117, Fs1340, Ltr303, Max98357, UsbC16, Usblc6 } from './lib/jlcParts'
 import { ESP32S3Wroom1 } from './lib/esp32s3Wroom1'
 import { BreakoutRow } from './lib/headerRow'
 import { C1_HEIGHT } from './lib/frame'
@@ -36,6 +36,16 @@ export const { GND, V5, V5_SYS, VBUS, WR, RDY, VFD_WR, SDA, SCL, LED_A, EN, BOOT
   CC2: { class: 'sig' },
   TXD0: { class: 'sig' },
   RXD0: { class: 'sig' },
+})
+/** The alarm speaker: I2S from the module, SD_MODE through R9, the bridge-tied speaker outputs. */
+export const { I2S_BCLK, I2S_LRCLK, I2S_DIN, AMP_SD, AMP_SDM, SPK_P, SPK_N } = nets({
+  I2S_BCLK: { class: 'sig' }, I2S_LRCLK: { class: 'sig' }, I2S_DIN: { class: 'sig' },
+  AMP_SD: { class: 'sig' }, AMP_SDM: { class: 'sig' },
+  SPK_P: { class: 'sig' }, SPK_N: { class: 'sig' }, // short runs, under 0.5 A: signal width fits the amp's 0.5 mm pitch
+})
+/** The presence radar's header, named by the radar's own pins: its TX comes in, its RX goes out. */
+export const { RADAR_TX, RADAR_RX, RADAR_OUT } = nets({
+  RADAR_TX: { class: 'sig' }, RADAR_RX: { class: 'sig' }, RADAR_OUT: { class: 'sig' },
 })
 /** The 3.3 V rail from U7, net "3V3". */
 export const V3V3 = nets({ '3V3': { class: 'v33' } })['3V3']
@@ -79,7 +89,7 @@ const Tact = TactSwitch('5.1x5.1')
 const LCSC = {
   R1k: 'C17513', R5k1: 'C27834', R10k: 'C17414', R47k: 'C17713',
   C100n: 'C49678', C1u: 'C28323', C10u: 'C15850', C22u: 'C45783',
-  B5819W: 'C8598', LED: 'C2297', AMS1117: 'C6186', TACT: 'C318884',
+  B5819W: 'C8598', LED: 'C2297', AMS1117: 'C6186', TACT: 'C318884', R1M: 'C17514',
 } as const
 
 // ---------------------------------------------------------------- the module
@@ -96,8 +106,9 @@ export const U5 = ESP32S3Wroom1('ESP32-S3-WROOM-1-N16R8')
     ...Object.fromEntries(GPIO.EXP.map((io, k) => [io, EXP[k]])),
     [GPIO.SDA]: SDA, [GPIO.SCL]: SCL, [GPIO.USB_DN]: USB_DN, [GPIO.USB_DP]: USB_DP,
     TXD0, RXD0,
-    IO8: NC, IO46: NC, IO45: NC, IO35: NC, IO36: NC, IO37: NC, IO38: NC, IO39: NC, IO40: NC, IO41: NC, IO42: NC,
-    IO1: NC, IO2: NC,
+    [GPIO.I2S_BCLK]: I2S_BCLK, [GPIO.I2S_LRCLK]: I2S_LRCLK, [GPIO.I2S_DIN]: I2S_DIN, [GPIO.AMP_SD]: AMP_SD,
+    [GPIO.RADAR_RX]: RADAR_RX, [GPIO.RADAR_TX]: RADAR_TX, [GPIO.RADAR_OUT]: RADAR_OUT,
+    IO8: NC, IO46: NC, IO45: NC, IO35: NC, IO36: NC, IO37: NC,
   })
 /** Reset: 10 k pull-up and 1 uF on EN, Espressif's power-up delay, and the RESET button. */
 export const R7 = R0805('10k').source({ MPN: '0805W8F1002T5E', 'MPN:LCSC': LCSC.R10k }).connect({ 1: EN, 2: V3V3 })
@@ -195,3 +206,32 @@ export const TP5 = TestPad()('3V3').connect({ 1: V3V3 })
 /** UART0, the fallback way in: a 3.3 V USB-serial adapter and the BOOT button can always flash it. */
 export const TP6 = TestPad()('TX').connect({ 1: TXD0 })
 export const TP7 = TestPad()('RX').connect({ 1: RXD0 })
+
+// ---------------------------------------------------------------- ambient light, for dimming the VFD
+/** LTR-303ALS-01 on the sensors' I2C bus (0x29), under the clear back panel; INT left open, it is polled. */
+export const U8 = Ltr303('LTR-303ALS-01').source({ MPN: 'LTR-303ALS-01', Manufacturer: 'Lite-On', 'MPN:LCSC': 'C364577' })
+  .connect({ VDD: V3V3, GND, SCL, SDA, INT: NC, NC })
+export const C10 = C0805('1u').source({ MPN: 'CL21B105KBFNNNE', 'MPN:LCSC': LCSC.C1u }).connect({ 1: V3V3, 2: GND })
+
+// ---------------------------------------------------------------- alarm speaker
+/**
+ * MAX98357A I2S class-D amp from V5 into the FS-1340 (8 ohm, 1 W). GAIN_SLOT open: 9 dB. SD_MODE through
+ * R9 (1 M) against its internal 100 k: the GPIO low shuts the amp down, high plays (L+R)/2. Into 8 ohm at
+ * 5 V it can give about 1.4 W, over the speaker's 1 W: firmware keeps the volume below about 70 %.
+ */
+export const U9 = Max98357('MAX98357AETE+T').source({ MPN: 'MAX98357AETE+T', Manufacturer: 'Analog Devices', 'MPN:LCSC': 'C910544' })
+  .connect({ DIN: I2S_DIN, GAIN_SLOT: NC, GND, SD_MODE: AMP_SDM, NC, VDD: V5, OUTP: SPK_P, OUTN: SPK_N, LRCLK: I2S_LRCLK, BCLK: I2S_BCLK })
+export const R9 = R0805('1M').source({ MPN: '0805W8F1004T5E', 'MPN:LCSC': LCSC.R1M }).connect({ 1: AMP_SD, 2: AMP_SDM })
+export const C11 = C0805('10u').source({ MPN: 'CL21A106KAYNNNE', 'MPN:LCSC': LCSC.C10u }).connect({ 1: V5, 2: GND })
+export const C12 = C0805('100n').source({ MPN: 'CC0805KRX7R9BB104', 'MPN:LCSC': LCSC.C100n }).connect({ 1: V5, 2: GND })
+/** FS-1340 micro speaker, 13 x 13 x 4 mm, on top: the alarm. */
+export const LS1 = Fs1340('FS-1340').source({ MPN: 'FS-1340', 'MPN:LCSC': 'C482342' }).connect({ P: SPK_P, N: SPK_N, MNT: NC })
+
+// ---------------------------------------------------------------- presence radar header
+/**
+ * HLK-LD2410C 24 GHz presence radar, off board in the case facing the room (the VFD would block it here),
+ * on jumper wires. J9 pins are named as the radar's: 5V, G, TX, RX, OUT; wire like to like.
+ */
+const HeaderV5 = kicadFootprint('Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical', { prefix: 'J', silk: 'none' })
+export const J9 = HeaderV5('RADAR 1x5').source({ MPN: '1x5P 2.54 male header vertical' })
+  .connect({ 1: V5, 2: GND, 3: RADAR_TX, 4: RADAR_RX, 5: RADAR_OUT })

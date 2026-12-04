@@ -34,6 +34,14 @@ export const GPIO = {
   USB_DN: 'IO19',
   USB_DP: 'IO20',
   BOOT: 'IO0',
+  // the right side, pads 31-35, 38, 39: the speaker amp's I2S and enable, then the presence radar's UART and OUT
+  I2S_BCLK: 'IO38',
+  I2S_LRCLK: 'IO39',
+  I2S_DIN: 'IO40',
+  AMP_SD: 'IO41',
+  RADAR_RX: 'IO42', // the module's UART TX, to the radar's RX
+  RADAR_TX: 'IO2', // the radar's TX, to the module's UART RX
+  RADAR_OUT: 'IO1',
 } as const
 
 /** VFD CN4 = carrier J2, pins 1 to 16. */

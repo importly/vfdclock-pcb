@@ -107,3 +107,93 @@ export const Ams1117 = defineFootprint(Ams1117Footprint, {
   pads: ['1', '2', '3', '4'],
   prefix: 'U',
 })
+
+// ---------------------------------------------------------------- LTR-303ALS-01, ambient light, TDFN-6 2x2, C364577
+// JLCPCB's frame (TDFN-6_L2.0-W2.0-P0.65-BL): pads 1-3 along the bottom (+y), 4-6 back along the top.
+// The window faces up, to the back panel. Pins: 1 VDD, 2 NC, 3 GND, 4 SCL, 5 INT, 6 SDA.
+const LTR_PADS: [string, string, number, number][] = [
+  ['1', 'VDD', -0.65, 0.998], ['2', 'NC', 0, 0.998], ['3', 'GND', 0.65, 0.998],
+  ['4', 'SCL', 0.65, -0.998], ['5', 'INT', 0, -0.998], ['6', 'SDA', -0.65, -0.998],
+]
+
+function Ltr303Footprint({ children, ...rest }: FootprintProps) {
+  return (
+    <footprint id="vfdclock:TDFN-6_2x2_P0.65_JLC" value="LTR-303ALS-01" height={0.7} model={{ file: 'lcsc:C364577' }} {...rest}>
+      {LTR_PADS.map(([num, name, x, y]) => <pad num={num} name={name} at={`${x} ${y}`} shape="oval" size={[0.364, 0.847]} />)}
+      <rect layer={FAB} x={-1} y={-1} w={2} h={2} width={0.1} />
+      <rect layer={CRTYD} x={-1.25} y={-1.7} w={2.5} h={3.4} width={0.05} />
+      <path layer={SILK} d="M -1.35 1.15 L -1.35 1.55 L -1.05 1.35 Z" width={0.1} fill />
+      {children}
+    </footprint>
+  )
+}
+
+export const Ltr303 = defineFootprint(Ltr303Footprint, {
+  pins: ['VDD', 'NC', 'GND', 'SCL', 'INT', 'SDA'],
+  pads: ['1', '2', '3', '4', '5', '6'],
+  prefix: 'U',
+})
+
+// ---------------------------------------------------------------- MAX98357A, I2S class-D amp, TQFN-16 3x3, C910544
+// JLCPCB's frame (TQFN-16_L3.0-W3.0-P0.50-BL-EP1.5): pads 1-4 along the bottom, left to right; 5-8 up
+// the right; 9-12 along the top, right to left; 13-16 down the left; 17 the exposed pad (GND).
+const MAX_PADS: [string, string, number, number, boolean][] = [
+  ['1', 'DIN', -0.748, 1.5, false], ['2', 'GAIN_SLOT', -0.249, 1.5, false], ['3', 'GND', 0.252, 1.5, false], ['4', 'SD_MODE', 0.751, 1.5, false],
+  ['5', 'NC', 1.5, 0.748, true], ['6', 'NC', 1.5, 0.248, true], ['7', 'VDD', 1.5, -0.252, true], ['8', 'VDD', 1.5, -0.752, true],
+  ['9', 'OUTP', 0.75, -1.5, false], ['10', 'OUTN', 0.25, -1.5, false], ['11', 'GND', -0.25, -1.5, false], ['12', 'NC', -0.748, -1.5, false],
+  ['13', 'NC', -1.5, -0.752, true], ['14', 'LRCLK', -1.5, -0.252, true], ['15', 'GND', -1.5, 0.248, true], ['16', 'BCLK', -1.5, 0.748, true],
+]
+
+function Max98357Footprint({ children, ...rest }: FootprintProps) {
+  return (
+    <footprint id="vfdclock:TQFN-16_3x3_P0.5_EP1.5_JLC" value="MAX98357A" height={0.8} model={{ file: 'lcsc:C910544' }} {...rest}>
+      {MAX_PADS.map(([num, name, x, y, side]) => (
+        <pad num={num} name={name} at={`${x} ${y}`} shape="rect" size={side ? [0.6, 0.25] : [0.25, 0.6]} />
+      ))}
+      <pad num="17" name="GND" at="0 0" shape="rect" size={[1.5, 1.5]} thermal="solid" />
+      <rect layer={FAB} x={-1.5} y={-1.5} w={3} h={3} width={0.1} />
+      <rect layer={CRTYD} x={-2.1} y={-2.1} w={4.2} h={4.2} width={0.05} />
+      {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => (
+        <path layer={SILK} d={`M ${sx * 1.25} ${sy * 1.95} H ${sx * 1.95} V ${sy * 1.25}`} width={0.15} />
+      ))}
+      <path layer={SILK} d="M -1.75 2.25 L -1.35 2.25 L -1.55 2.6 Z" width={0.1} fill />
+      {children}
+    </footprint>
+  )
+}
+
+export const Max98357 = defineFootprint(Max98357Footprint, {
+  pins: ['DIN', 'GAIN_SLOT', 'GND', 'SD_MODE', 'NC', 'VDD', 'OUTP', 'OUTN', 'LRCLK', 'BCLK'],
+  pads: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17'],
+  prefix: 'U',
+})
+
+// ---------------------------------------------------------------- FS-1340 micro speaker, 13 x 13 x 4 mm SMD, 8 ohm 1 W, C482342
+// JLCPCB's frame (BUZ-SMD_4P-L13.0-W13.0-P11.4-BL): + on pad 1 and - on pad 2 along the bottom;
+// pads 3 and 4 along the top only hold it down.
+const SPK_PADS: [string, string, number, number][] = [
+  ['1', 'P', -5.7, 4.35], ['2', 'N', 5.7, 4.35], ['3', 'MNT', 5.7, -4.35], ['4', 'MNT', -5.7, -4.35],
+]
+
+function Fs1340Footprint({ children, ...rest }: FootprintProps) {
+  return (
+    <footprint id="vfdclock:Speaker_SMD_13x13_JLC" value="FS-1340" height={4.0} model={{ file: 'lcsc:C482342' }} {...rest}>
+      {SPK_PADS.map(([num, name, x, y]) => <pad num={num} name={name} at={`${x} ${y}`} shape="rect" size={[2.0, 2.5]} />)}
+      <rect layer={FAB} x={-6.5} y={-6.5} w={13} h={13} width={0.1} />
+      <rect layer={CRTYD} x={-6.95} y={-6.95} w={13.9} h={13.9} width={0.05} />
+      {/* the body outline between the corner pads, and + beside pad 1 */}
+      <path layer={SILK} d="M -4.4 -6.6 H 4.4" width={0.15} />
+      <path layer={SILK} d="M -4.4 6.6 H 4.4" width={0.15} />
+      <path layer={SILK} d="M -6.6 -2.8 V 2.8" width={0.15} />
+      <path layer={SILK} d="M 6.6 -2.8 V 2.8" width={0.15} />
+      <path layer={SILK} d="M -4.1 3.6 H -3.1 M -3.6 3.1 V 4.1" width={0.15} />
+      {children}
+    </footprint>
+  )
+}
+
+export const Fs1340 = defineFootprint(Fs1340Footprint, {
+  pins: ['P', 'N', 'MNT'],
+  pads: ['1', '2', '3', '4'],
+  prefix: 'LS',
+})
