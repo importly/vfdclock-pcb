@@ -5,7 +5,9 @@
 //   iron can heat pad and castellation together;
 // - the ground pad's 0.2 mm vias (under JLCPCB's 0.3 mm 2-layer minimum) are replaced by a 1.0 mm
 //   hole in its centre, to feed solder from the back, and four 0.4 mm vias;
-// - silk at 0.15 mm, and none over the antenna, which hangs over the board's notch.
+// - silk at 0.15 mm, and none over the antenna, which hangs over the board's notch;
+// - no solder paste while PASTE is false: the module is hand-soldered with an iron onto the HASL-tinned
+//   pads, and JLCPCB's stencil must not leave reflowed bumps that would hold it off the board.
 // Frame: origin where JLCPCB's footprint for C2913202 has it, the centre of the pin field, which is
 // WROOM_JLC_DY below the module centre (pin 1 and pin 20 are 8.895 mm either side of it); so the
 // placement file needs no offset. Antenna end at -y (the module is 18 x 25.5).
@@ -21,6 +23,8 @@ const SIDE_X = 9.25
 const BOTTOM_Y = 13.0
 const EP: [number, number] = [-1.5, 2.46]
 const EP_SIZE = 3.9
+/** Paste on the module's pads: true when JLCPCB places it (Standard PCBA), false when it is hand-soldered. */
+const PASTE = false
 
 /** Module outline and the antenna area at its -y end, in footprint mm. */
 export const WROOM_W = 18.0
@@ -35,13 +39,13 @@ const Y = (y: number) => +(y - WROOM_JLC_DY).toFixed(4)
 function ESP32S3Wroom1Footprint({ children, ...rest }: FootprintProps) {
   const pads = []
   for (let n = 1; n <= 14; n++) {
-    pads.push(<pad num={String(n)} name={WROOM_PADS[n - 1]} at={`${-SIDE_X} ${Y(-5.26 + (n - 1) * PITCH)}`} shape="rect" size={[PAD_L, PAD_W]} />)
+    pads.push(<pad num={String(n)} name={WROOM_PADS[n - 1]} at={`${-SIDE_X} ${Y(-5.26 + (n - 1) * PITCH)}`} shape="rect" size={[PAD_L, PAD_W]} paste={PASTE} />)
   }
   for (let n = 15; n <= 26; n++) {
-    pads.push(<pad num={String(n)} name={WROOM_PADS[n - 1]} at={`${-6.985 + (n - 15) * PITCH} ${Y(BOTTOM_Y)}`} shape="rect" size={[PAD_W, PAD_L]} />)
+    pads.push(<pad num={String(n)} name={WROOM_PADS[n - 1]} at={`${-6.985 + (n - 15) * PITCH} ${Y(BOTTOM_Y)}`} shape="rect" size={[PAD_W, PAD_L]} paste={PASTE} />)
   }
   for (let n = 27; n <= 40; n++) {
-    pads.push(<pad num={String(n)} name={WROOM_PADS[n - 1]} at={`${SIDE_X} ${Y(11.25 - (n - 27) * PITCH)}`} shape="rect" size={[PAD_L, PAD_W]} />)
+    pads.push(<pad num={String(n)} name={WROOM_PADS[n - 1]} at={`${SIDE_X} ${Y(11.25 - (n - 27) * PITCH)}`} shape="rect" size={[PAD_L, PAD_W]} paste={PASTE} />)
   }
   // ground pad: copper and mask as KiCad, paste in eight squares round the centre hole
   const paste: [number, number][][] = []
@@ -62,7 +66,7 @@ function ESP32S3Wroom1Footprint({ children, ...rest }: FootprintProps) {
       {...rest}
     >
       {pads}
-      <pad num="41" name="GND" at={`${EP[0]} ${Y(EP[1])}`} shape="rect" size={EP_SIZE} paste={paste} thermal="solid" />
+      <pad num="41" name="GND" at={`${EP[0]} ${Y(EP[1])}`} shape="rect" size={EP_SIZE} paste={PASTE ? paste : false} thermal="solid" />
       <pad num="41" name="GND" at={`${EP[0]} ${Y(EP[1])}`} shape="circle" size={1.6} drill={1.0} thermal="solid" />
       {[[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].map(([dx, dy]) => (
         <pad num="41" name="GND" at={`${EP[0] + dx} ${Y(EP[1] + dy)}`} shape="circle" size={0.8} drill={0.4} thermal="solid" />

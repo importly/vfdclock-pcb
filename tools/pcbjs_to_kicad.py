@@ -32,7 +32,9 @@ SOLID_PADS = {('J2', '9'), ('J2', '11'), ('J2', '13'), ('J2', '14'), ('J1', '2')
 SOLID_POURS = {'V5'}
 # pcb.tsx classes; clearance is the board's 0.127 (pcbjs classes set none)
 CLASSES = {'sig': 0.25, 'v33': 0.5, 'power': 0.8, 'gnd': 0.6}
-# U5's ground pad has no paste of its own: eight 0.9 mm squares round its centre hole (lib/esp32s3Wroom1.tsx)
+# Parts with no paste on any pad: lib/esp32s3Wroom1.tsx PASTE false, U5 is hand-soldered
+NO_PASTE = {'U5'}
+# U5's ground pad, when it has paste: eight 0.9 mm squares round its centre hole (lib/esp32s3Wroom1.tsx)
 EP_PASTE = [(dx, dy) for dx in (-1.4, 0, 1.4) for dy in (-1.4, 0, 1.4) if (dx, dy) != (0, 0)]
 EP_PASTE_SIZE = 0.9
 KICAD_MODELS = 'C:/Program Files/KiCad/10.0/share/kicad/3dmodels/'
@@ -335,7 +337,7 @@ def main():
                 kind = 'smd'
                 side = 'B' if 'B.Cu' in p['layers'] else 'F'
                 ep = ref == 'U5' and num == '41' and p['shape'] == 'rect'
-                layers = f'"{side}.Cu" "{side}.Mask"' if ep or part['footprint'].startswith('pcbjs:TestPoint') \
+                layers = f'"{side}.Cu" "{side}.Mask"' if ep or ref in NO_PASTE or part['footprint'].startswith('pcbjs:TestPoint') \
                     else f'"{side}.Cu" "{side}.Paste" "{side}.Mask"'
             s = f'(pad {q(num)} {kind} {p["shape"]} (at {xy(pos)}{rot_s}) (size {f(size[0])} {f(size[1])})'
             if drill:
@@ -350,7 +352,7 @@ def main():
             if (ref, num) in SOLID_PADS:
                 s += ' (zone_connect 2)'
             lines.append(s + f' (uuid {q(uid("pad", ref, k))}))')
-            if ref == 'U5' and num == '41' and p['shape'] == 'rect':
+            if ref == 'U5' and num == '41' and p['shape'] == 'rect' and ref not in NO_PASTE:
                 for j, (dx, dy) in enumerate(EP_PASTE):
                     lines.append(f'(pad "" smd rect (at {f(pos[0] + dx)} {f(pos[1] + dy)}) (size {f(EP_PASTE_SIZE)} {f(EP_PASTE_SIZE)}) '
                                  f'(layers "F.Paste") (uuid {q(uid("paste", ref, j))}))')

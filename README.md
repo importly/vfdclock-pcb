@@ -123,7 +123,6 @@ The rule: parts already owned stay through-hole, and everything bought new is SM
 
 | Ref | Part | LCSC | JLCPCB class |
 | --- | --- | --- | --- |
-| U5 | ESP32-S3-WROOM-1-N16R8 | C2913202 | extended |
 | J5 | Korean Hroparts TYPE-C-31-M-12, USB-C 16-pin | C165948 | extended |
 | U6 | USBLC6-2SC6 | C7519 | extended |
 | J2 | XFCN BH254VS-16P, 2 × 8 2.54 mm SMD box header, keyed | C19190396 | extended |
@@ -146,7 +145,9 @@ The rule: parts already owned stay through-hole, and everything bought new is SM
 
 JLCPCB charges a one-off fee for each extended part (about $3 each).
 
-**Hand-soldered, to buy:** J8 (1 × 8 2.54 mm right-angle male header), J9 (1 × 5 2.54 mm vertical male header), 4 × M3 15 mm standoffs with screws.
+**Hand-soldered, to buy:** U5, the ESP32-S3-WROOM-1-**N16R8** module (DigiKey or Mouser; never an "R16V"), J8 (1 × 8 2.54 mm right-angle male header), J9 (1 × 5 2.54 mm vertical male header), 4 × M3 15 mm standoffs with screws.
+
+U5 is not placed by JLCPCB: it is "Standard PCBA only" there, and Standard assembly (setup fee, stencil, X-ray, edge rails) more than doubled the order. Its pads carry no solder paste (`PASTE` in `lib/esp32s3Wroom1.tsx`), so the stencil leaves them flat and HASL-tinned for the iron.
 
 **Off the board, to buy:** an HLK-LD2410C presence radar (Amazon or AliExpress; LCSC has none) and 5 female-female jumper wires. Mount it in the case facing the room: behind the display it would see nothing. Wire J9 like to like (5V, G, TX, RX, OUT are the radar's own pin names).
 
@@ -156,9 +157,10 @@ Owned but not on this board: the THT 10 kΩ and 20 kΩ resistors (the board's re
 
 - **Files:** `.pcbjs/fab/vfdclock-carrier/` after `npx pcbjs build -q` on this branch. Run `python tools/jlc_bom.py` after every build (the build deletes its output), then upload the Gerber zip, `bom-jlcpcb.csv` (not `bom.csv`) and `cpl.csv`.
 - **PCB:** 2 layers, 1.6 mm, quantity 5 (JLCPCB's minimum).
-- **Assembly:** Economic, top side only, quantity 2 (JLCPCB's minimum). JLCPCB places every SMD part with an LCSC number, U5 included, so two modules are bought: one board to build, one spare.
+- **Assembly:** Economic, top side only, quantity 2 (JLCPCB's minimum). JLCPCB places every SMD part with an LCSC number except U5, which it marks "Standard Only": leave it unticked and answer "Do not place". Confirm the 10 kΩ row and SW1/SW2 (JLCPCB flags parts shared by several BOM lines).
+- **Product description (customs):** Sensor\Controller\Precision Instrument / Electronic Clock, HS 911490.
 - **Check JLCPCB's placement preview before paying.** Rotations can differ between tools, so check:
-  - **U5:** the antenna end at the notch in the top edge.
+  - **U5:** not placed; its footprint shows bare pads.
   - **J2:** the key slot on the left, towards the module, and pin 1 at the top by the printed 1. Turned round, the cable would plug in reversed and put 5 V on the data lines. J2's footprint is drawn in JLCPCB's own orientation for C19190396, so `cpl.csv`'s 270° should need no correction.
   - **J5:** the mouth at the left edge.
   - **Pin 1 marks:** U6, U7, U8 and U9.
@@ -166,12 +168,12 @@ Owned but not on this board: the THT 10 kΩ and 20 kΩ resistors (the board's re
   - **Polarity:** D1, D2 and D3.
   - **Buttons:** SW1 and SW2 sit square on their pads.
 - **Not placed by JLCPCB:**
-  - **To buy:** J8, J9 and the 4 standoffs; the LD2410C radar goes in the case.
+  - **To buy:** U5 (N16R8), J8, J9 and the 4 standoffs; the LD2410C radar goes in the case.
   - **Owned:** U1, U2, C1, C3, C4, J1 and the sensors.
 
 ## Assembly
 
-1. **JLCPCB:** every SMD part in the table above, top side only. If you place U5 yourself instead, untick it in JLCPCB's BOM.
+1. **JLCPCB:** every SMD part in the table above, top side only; not U5.
 2. **Hand-soldering U5:**
    - The castellated pads reach 1.5 mm past the module, so a fine tip and flux reach pad and castellation together.
    - Solder the ground pad from the back, through the 1 mm hole in its centre.
